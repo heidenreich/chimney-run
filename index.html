@@ -198,10 +198,11 @@ function draw(){if(!cols)return;chart();
 const ro=new ResizeObserver(size);
 const loop=n=>{const d=last?Math.min(.034,(n-last)/1000):0;last=n;if(!paused&&mode!=='over')step(d);draw();requestAnimationFrame(loop)};
 const begin=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}$('start').hidden=$('end').hidden=true;paused=false;document.activeElement?.blur();reset('play')};
-/* phones get the share sheet; anything else copies the text */
+/* phones get the share sheet; anything else copies the text.
+   The link goes inside the text: given both, iMessage keeps the link and drops the score */
 let brag='';const URL_='https://heidenreich.github.io/chimney-run/';
 $('share').onclick=async()=>{const b=$('share'),all=brag+' '+URL_;
- if(navigator.share&&matchMedia('(pointer: coarse)').matches)try{await navigator.share({text:brag,url:URL_});return}catch(e){if(e.name==='AbortError')return}
+ if(navigator.share&&matchMedia('(pointer: coarse)').matches)try{await navigator.share({text:all});return}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(all);b.textContent='Copied, now paste it'}catch{b.textContent='Copy this text';$('sum').textContent=all}};
 const act=()=>{if(paused)paused=false;else if(mode==='play')drop()};
 $('play').onclick=$('again').onclick=begin;
