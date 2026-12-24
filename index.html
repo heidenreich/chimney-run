@@ -121,25 +121,47 @@ const MOTIF=[['...x....','.x.x.x..','..xxx...','.x.x.x..','...x....'],['.x...x..
 const spr=(S,x,y,P=PAL)=>S.forEach((l,j)=>[...l].forEach((c,i)=>P[c]&&px(P[c],x+i,y+j)));
 /* 3x5 letters, one octal digit per row */
 const GL={A:25755,B:65656,C:34443,D:65556,E:74647,F:74644,G:34553,H:55755,I:72227,J:11152,K:55655,L:44447,M:57755,N:65555,O:25552,P:65644,Q:25563,R:65655,S:34216,T:72222,U:55557,V:55552,W:55775,X:55255,Y:55222,Z:71247,0:75557,1:26227,2:61247,3:61216,4:55711,5:74616,6:34757,7:71122,8:75757,9:75711,'+':'02720','-':'00700',':':'02020','?':71202};
-/* M, N and W need more than 3 stitches */
-const BIG={M:['x...x','xx.xx','x.x.x','x...x','x...x'],W:['x...x','x...x','x.x.x','xx.xx','x...x'],N:['x..x','xx.x','x.xx','x..x','x..x']};
+/* M and W need more than 3 stitches */
+const BIG={M:['x...x','xx.xx','x.x.x','x...x','x...x'],W:['x...x','x...x','x.x.x','xx.xx','x...x']};
 const glyph=l=>BIG[l]??[...String(GL[l]??'00000')].map(d=>[4,2,1].map(b=>d&b?'x':'.').join(''));
 const wide=s=>[...String(s).toUpperCase()].reduce((n,l)=>n+glyph(l)[0].length+1,-1);
 const text=(s,x,y,c,z=1,o)=>{s=String(s).toUpperCase();if(o)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])text(s,x+a,y+b,o,z);for(const l of s){const G=glyph(l);G.forEach((r,j)=>[...r].forEach((v,i)=>v==='x'&&px(c,x+i*z,y+j*z,z,z)));x+=(G[0].length+1)*z}};
 const disc=(c,x,y,r)=>{for(let j=-r;j<=r;j++){const e=Math.round(Math.sqrt(r*r+r*.6-j*j));px(c,x-e,y+j,e*2+1)}};
-const DAY=['#8fb9b4','#7aa9b0','#6799a8','#588a9e'],DAWN=['#e9b25a','#e08a4f','#cc6049','#a84a52','#7a4259','#4f3f5a','#33424f'],HOUSE=['#8f2722','#c98a35','#4f7385','#3f7a70','#6d7f4a','#8a4a5c'];
+const DAY=['#8fb9b4','#7aa9b0','#6799a8','#588a9e'],DAWN=['#e9b25a','#e08a4f','#cc6049','#a84a52','#7a4259','#4f3f5a','#33424f'];
+/* wall, pattern, door, shutters */
+const HOUSE=[['#8f2722',PAPER,'#2f6348','#2f6348'],['#c98a35',PAPER,'#a3231d','#7a3d22'],['#4f7385',PAPER,'#d9a13c','#29465a'],['#3f7a70',PAPER,'#c8553d','#1f4a45'],['#6d7f4a','#e9dcae','#8f2722','#3f4f2b'],['#8a4a5c','#f0cfc4','#35607a','#552a3a'],['#c97f80',PAPER,'#3f7a70','#8f3f4a'],['#8a5a35','#b98350','#a3231d','#4d8a55'],['#9c6236',PAPER,'#d8565a','#f0a7a0']];
+const LIGHTS=['#ff5a48','#ffd95e','#6fd0b0','#7fb8e8'];
+/* what stands in the garden, and who sits on the roof */
+const YARD=[['...kkk..','..kkkkk.','...www..','...wkwo.','..rrrrr.','k.wwwrk.','.kwkwwr.','..wwwww.','.wwkwww.','.wwwwww.'],['....y....','...ttt...','...rtt...','..ttttt..','..ttytt..','.trttttt.','.ttttrtt.','ttyttttyt','....k....'],['.rrrr','rrrrr','rwwwr','rrrrr','..b..','..b..','..b..'],['......b','.....b.','.bbbbb.','b..b..b','.bbbbbb'],['w..w..w','ww.ww.w','wwwwwww','w..w..w','wwwwwww','w..w..w']];
+const ROOF=[['k...k.','kk..k.','kkkk.k','kykk.k','.kkkk.','.kkkk.'],['.rr.','krro','.bb.','.k..'],['.ooo.','ofkfo','.rrr.','.rrr.']];
+const ATTIC=[['.xxx.','xxxxx','xxxxx','xxxxx','.xxx.'],['xx.xx','xxxxx','xxxxx','.xxx.','..x..'],['..x..','.xxx.','xxxxx','.xxx.','..x..'],['..x..','.xxx.','xxxxx','xxxxx','xxxxx']];
 function hills(c,par,base,amp,gap,tree){const o=Math.floor(cam*par/U),G=ground()/U,Y=x=>Math.round(G-base-Math.sin(x*.05)*amp-Math.sin(x*.113+2)*amp*.5);
  for(let x=0;x<cols;x++)px(c,x,Y(x+o),1,rows);
  for(let i=Math.floor(o/gap)-1;i*gap<o+cols+9;i++)if(rnd(i+base)>.25){const u=Math.round((i+rnd(i*5)*.6)*gap);spr(TREE,u-o-4,Y(u)-8,{t:tree,k:INK})}}
-function house(h,o){const G=Math.round(ground()/U),x=Math.round(h.x/U)-o,w=Math.round(h.w/U),a=Math.round(h.wall/U),cx=Math.round(h.cx/U)-o,top=G-Math.round(h.top/U),n=i=>rnd(h.id+i),c=HOUSE[n(1)*6|0],alt=PAPER,peak=G-a-Math.round(h.roof/U);
+function house(h,o){const G=Math.round(ground()/U),x=Math.round(h.x/U)-o,w=Math.round(h.w/U),a=Math.round(h.wall/U),cx=Math.round(h.cx/U)-o,top=G-Math.round(h.top/U),n=i=>rnd(h.id+i),[c,alt,door,shut]=HOUSE[n(1)*HOUSE.length|0],peak=G-a-Math.round(h.roof/U);
  if(h.smoke)for(let i=0;i<4;i++){const f=(Math.floor(t*7)/7*.4+i/4)%1,e=f<.25?1:f<.8?2:1;disc(i%2?'#cfc8bb':'#aaa59c',cx-Math.round(f*4+Math.sin(f*7+i)),top-3-Math.round(f*11),e)}
  px('#8d3a2c',cx-2,top,5,G-a-top+2);for(let y=top+2;y<G-a+2;y+=2)px('#b5573f',cx-2+(y/2%2|0)*2,y,2);px(PAPER,cx-3,top-1,7);px(INK,cx-1,top-1,3);
  px(c,x,G-a,w,a);const R0=G-a-peak;for(let y=0;y<=R0;y++){const e=Math.round((w/2+1)*y/R0),m=x+w/2;px(c,Math.round(m-e),peak+y,e*2);}
  const kind=n(2)*4|0;if(kind===0)for(let y=G-2;y>G-a;y-=3)px(alt,x,y,w);if(kind===1)for(let y=G-2;y>G-a;y-=3)for(let i=(y%2+2)%2;i<w;i+=4)px(alt,x+i,y);if(kind===2)for(let i=0;i<w;i++)px(alt,x+i,G-a+1+(i%4===0?1:i%4===2?-1:0));
  for(let y=0;y<=R0;y++){const e=Math.round((w/2+2)*y/R0),m=x+w/2;px(PAPER,Math.round(m-e)-1,peak+y-1,3,2);px(PAPER,Math.round(m+e)-2,peak+y-1,3,2)}
- const lit=h.got?'#ffd95e':'#3b3a44',dx=x+Math.round(w/2)-2,win=u=>{px(PAPER,u-1,G-8,6,6);px(lit,u,G-7,4,4);if(!h.got)px('#57555f',u,G-7,1,4)};win(x+3);win(x+w-7);
- px(INK,dx,G-6,4,6);px(PAPER,dx+3,G-3);px('#4d8a55',dx+1,G-5,2,2);
- if(h.wish){const mid=x+Math.round(w/2);h.got?spr(HEART,mid-2,G+3):text(h.wish,mid-(wide(h.wish)>>1),G+3,'#8f211c')}}
+ const mid=x+Math.round(w/2),side=cx<mid?1:-1,glow=h.got||h.smoke,lit=h.got?'#ffd95e':h.smoke?'#f2a14a':'#3b3a44',P={...PAL,t:'#3f7f50',y:'#ffd95e',o:'#e8843a'};
+ /* attic window */
+ const at=peak+Math.max(4,Math.round(R0*.42));if(R0>8)ATTIC[n(3)*4|0].forEach((l,j)=>[...l].forEach((v,i)=>v==='x'&&px(j&&j<4&&i&&i<4&&l[i-1]==='x'&&l[i+1]==='x'?lit:PAPER,mid-3+i,at+j)));
+ /* eaves: fairy lights or icicles */
+ if(n(4)<.55)for(let i=1;i<w-1;i+=2){const z=[0,1,1,0][(i>>1)%4];px(LIGHTS[((i>>1)+(t*2|0))%4],x+i,G-a+z)}else for(let i=0;i<w;i++){const z=[2,1,0,3,1,0][(i+h.id)%6];if(z)px('#dcebea',x+i,G-a,1,z)}
+ /* windows: frame, then shutters or curtains and a flower box */
+ const kind2=n(5)*3|0,win=(u,z,l)=>{px(PAPER,u-1,z-1,6,6);px(lit,u,z,4,4);if(kind2===0){px(shut,u-2,z-1,1,6);px(shut,u+5,z-1,1,6)}
+  if(l&&h.got){const v=t*5&1;px(P.f,u+1,z+1,2,1);px(n(8)<.5?'#6b4425':'#d8a23a',u+1,z,2);px(n(9)<.5?RED:'#35607a',u+1,z+2,2,2);px(P.f,u+3,z+(v?0:1))}
+  else if(kind2===1){px(glow?'#e9dcc0':'#8b8580',u,z,1,3);px(glow?'#e9dcc0':'#8b8580',u+3,z,1,3);px(glow?'#e9dcc0':'#8b8580',u,z,4)}
+  else{px(PAPER,u+1+(n(7)<.5?1:0),z,1,4);if(kind2===2)px(PAPER,u,z+1,4)}
+  if(n(6)<.6){px('#3f7f50',u-1,z+4,6);for(let i=0;i<6;i+=2)px(n(6)<.3?RED:PAPER,u-1+i,z+4)}else px(PAPER,u-2,z+4,8)};
+ win(x+3,G-7,1);win(x+w-7,G-7,0);if(a>15&&w>24){win(x+5,G-15,0);win(x+w-9,G-15,1)}
+ /* door with a wreath, lamp and step */
+ const dx=mid-2;px(PAPER,dx-1,G-7,6,7);px(PAPER,dx,G-8,4);px(door,dx,G-6,4,6);px(door,dx+1,G-7,2);px('#3f7f50',dx+1,G-5,2,2);px(RED,dx+1,G-4);px(GOLD,dx+3,G-3);px('#cdbfa6',dx-1,G-1,6);
+ /* garden and roof */
+ const yd=YARD[n(10)*7|0];if(yd)spr(yd,x+w+4,G-yd.length+1,P);
+ const rf=ROOF[n(11)*7|0];if(rf&&!h.smoke){const e=.45,X=Math.round(mid+side*(w/2+1)*e),Y=peak+Math.round(R0*e)-1;spr(rf,X-(rf[0].length>>1),Y-rf.length+1,P)}
+ if(h.wish){h.got?spr(HEART,mid-2,G+3):text(h.wish,mid-(wide(h.wish)>>1),G+3,'#8f211c')}}
 const MITT=['.rrrr..','.wwww..','rrrrr..','rrrrr.r','rrrrrrr','rrrrrr.','rrrrr..','.rrr...'];
 const clamp=v=>Math.max(0,Math.min(1,v)),G2=G/2;
 /* colours climb from the horizon in stripes, joined by a row of alternate stitches */
