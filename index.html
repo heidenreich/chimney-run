@@ -3,6 +3,16 @@
 <title>Chimney run</title>
 <meta name="claude:search" content="A one-button Christmas arcade game that looks like a knitted Christmas jumper, with every frame drawn in wool stitches. The player taps or presses space to drop presents from Santa's sleigh down village chimneys, skipping the smoking ones, and loses a knitted mitten for each of three misses. Nights turn to day and get faster. Each delivery knits another motif into the border. Timing game, sleigh game, present drop.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Drop presents down the chimneys. Three misses and you're out.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Chimney run">
+<meta property="og:description" content="Drop presents down the chimneys. Three misses and you're out.">
+<meta property="og:url" content="https://heidenreich.github.io/chimney-run/">
+<meta property="og:image" content="https://heidenreich.github.io/chimney-run/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A knitted scene of Santa's sleigh over snowy houses, with the words Chimney run">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&display=swap">
 <style>
 :root{color-scheme:light;--red:#a3231d;--ink:#26211d;--tape:#f3eee2}
@@ -24,6 +34,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 #start p{flex:1 1 250px;margin:0}
 h1{font-weight:700;font-size:34px;line-height:1.05;margin:0}
 #end{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(340px,calc(100% - 32px));max-height:calc(100% - 32px);display:flex;flex-direction:column;padding:24px 30px}
+#share{background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);margin-top:10px}#share:hover{background:#e2dac7}
 #end p{margin:4px 0 12px}
 ul{list-style:none;margin:0 0 16px;padding:8px 0;overflow-y:auto;border-block:1px solid var(--ink)}
 li.y{text-decoration:line-through;text-decoration-color:var(--red);text-decoration-thickness:2px}
@@ -39,6 +50,7 @@ li.y{text-decoration:line-through;text-decoration-color:var(--red);text-decorati
 <section id="end" class="tape" hidden>
 <h1 id="rank"></h1><p id="sum"></p><ul id="list" tabindex="0" aria-label="Wish list"></ul>
 <button id="again">Play again</button>
+<button id="share">Share score</button>
 </section>
 <script>{
 const $=i=>document.getElementById(i),cv=$('c'),R=Math.random,TAU=Math.PI*2;
@@ -93,6 +105,7 @@ function step(d){
 function splat(p){p.dead=1;miss(p.x,p.y);burst(p.x,p.y,[PAPER,INK],10);if(mode==='play')tone(150,.14,'triangle',.1)}
 function finish(){for(const h of houses)if(!h.seen&&h.wish&&(h.got||h.cx<cam+sx()-20))log.push(h);const n=log.filter(h=>h.got).length,fresh=score>best;if(fresh){best=score;try{localStorage.setItem('chimney-best-2',best)}catch{}}
  $('rank').textContent=`Night ${night}`;
+ brag=`Night ${night}, ${n} delivered, ${score} points on Chimney run. Beat that.`;$('share').textContent='Share score';$('share').hidden=!n;
  $('sum').textContent=`${n} delivered, ${score} points, ${fresh?'a new best':'best '+best}.`;
  $('list').replaceChildren(...log.map(h=>{const l=document.createElement('li');l.textContent=h.wish;if(h.got)l.className='y';l.setAttribute('aria-label',h.wish+(h.got?', delivered':', missed'));return l}));
  $('list').hidden=!log.length;$('end').hidden=false;const s=score;reset('over');score=s;$('list').scrollTop=0}
@@ -107,7 +120,11 @@ const MOTIF=[['...x....','.x.x.x..','..xxx...','.x.x.x..','...x....'],['.x...x..
 const spr=(S,x,y,P=PAL)=>S.forEach((l,j)=>[...l].forEach((c,i)=>P[c]&&px(P[c],x+i,y+j)));
 /* 3x5 letters, one octal digit per row */
 const GL={A:25755,B:65656,C:34443,D:65556,E:74647,F:74644,G:34553,H:55755,I:72227,J:11152,K:55655,L:44447,M:57755,N:65555,O:25552,P:65644,Q:25563,R:65655,S:34216,T:72222,U:55557,V:55552,W:55775,X:55255,Y:55222,Z:71247,0:75557,1:26227,2:61247,3:61216,4:55711,5:74616,6:34757,7:71122,8:75757,9:75711,'+':'02720','-':'00700',':':'02020','?':71202};
-const text=(s,x,y,c,z=1,o)=>{s=String(s).toUpperCase();if(o)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])text(s,x+a,y+b,o,z);[...s].forEach((l,i)=>[...String(GL[l]??'')].forEach((d,j)=>{for(let b=0;b<3;b++)if(d>>(2-b)&1)px(c,x+(i*4+b)*z,y+j*z,z,z)}))},wide=s=>String(s).length*4-1;
+/* M, N and W need more than 3 stitches */
+const BIG={M:['x...x','xx.xx','x.x.x','x...x','x...x'],W:['x...x','x...x','x.x.x','xx.xx','x...x'],N:['x..x','xx.x','x.xx','x..x','x..x']};
+const glyph=l=>BIG[l]??[...String(GL[l]??'00000')].map(d=>[4,2,1].map(b=>d&b?'x':'.').join(''));
+const wide=s=>[...String(s).toUpperCase()].reduce((n,l)=>n+glyph(l)[0].length+1,-1);
+const text=(s,x,y,c,z=1,o)=>{s=String(s).toUpperCase();if(o)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])text(s,x+a,y+b,o,z);for(const l of s){const G=glyph(l);G.forEach((r,j)=>[...r].forEach((v,i)=>v==='x'&&px(c,x+i*z,y+j*z,z,z)));x+=(G[0].length+1)*z}};
 const disc=(c,x,y,r)=>{for(let j=-r;j<=r;j++){const e=Math.round(Math.sqrt(r*r+r*.6-j*j));px(c,x-e,y+j,e*2+1)}};
 const DAY=['#8fb9b4','#7aa9b0','#6799a8','#588a9e'],DAWN=['#e9b25a','#e08a4f','#cc6049','#a84a52','#7a4259','#4f3f5a','#33424f'],HOUSE=['#8f2722','#c98a35','#4f7385','#3f7a70','#6d7f4a','#8a4a5c'];
 function hills(c,par,base,amp,gap,tree){const o=Math.floor(cam*par/U),G=ground()/U,Y=x=>Math.round(G-base-Math.sin(x*.05)*amp-Math.sin(x*.113+2)*amp*.5);
@@ -181,6 +198,11 @@ function draw(){if(!cols)return;chart();
 const ro=new ResizeObserver(size);
 const loop=n=>{const d=last?Math.min(.034,(n-last)/1000):0;last=n;if(!paused&&mode!=='over')step(d);draw();requestAnimationFrame(loop)};
 const begin=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}$('start').hidden=$('end').hidden=true;paused=false;document.activeElement?.blur();reset('play')};
+/* phones get the share sheet; anything else copies the text */
+let brag='';const URL_='https://heidenreich.github.io/chimney-run/';
+$('share').onclick=async()=>{const b=$('share'),all=brag+' '+URL_;
+ if(navigator.share&&matchMedia('(pointer: coarse)').matches)try{await navigator.share({text:brag,url:URL_});return}catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(all);b.textContent='Copied, now paste it'}catch{b.textContent='Copy this text';$('sum').textContent=all}};
 const act=()=>{if(paused)paused=false;else if(mode==='play')drop()};
 $('play').onclick=$('again').onclick=begin;
 $('mute').onclick=e=>{muted=!muted;e.target.textContent=muted?'Unmute':'Mute';e.target.setAttribute('aria-pressed',muted);e.target.blur()};
