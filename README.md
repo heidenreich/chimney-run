@@ -1,6 +1,6 @@
 # Chimney run
 
-Christmas game. Drop presents down the chimneys before dawn.
+Christmas game, knitted. Drop presents down the chimneys before dawn.
 
 Play: https://heidenreich.github.io/chimney-run/
 
