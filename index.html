@@ -58,7 +58,7 @@ const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,CYCLE=70,FREE=
  G=900,DRIFT=.12;
 /* a|b means the next house along answers the first */
 const WISH=['drum kit|ear plugs','cape|bigger cape','a goose|no geese','a sock|other sock','snacks|more snacks','llama|llama food','a moat|a boat','puppy|new shoes','trampoline|tall fence','slime|new carpet','mince pies|big pants','bread','Kill Bill','small pony','world peace','a nap','new knees','dads hair','real dino','trap door','robot maid','less sprouts','gravy','the moon','tiny hat','yeti','good cheese','wifi','big button','time machine','a swamp','socks again','one pencil','a refund','batman mask','no homework'];
-let made=0,lives=3,lost=0,dying=0,night=1,W=800,H=540,mode='demo',t=0,cam=0,houses=[],gifts=[],bits=[],pops=[],score=0,streak=0,log=[],cool=0,nextX=0,bag=[],muted=false,best=0,note=0,last=0,paused=false;
+let built=0,jumperAt=6,wearer=null,wearIn=0,tipped=-9,made=0,lives=3,lost=0,dying=0,night=1,W=800,H=540,mode='demo',t=0,cam=0,houses=[],gifts=[],bits=[],pops=[],score=0,streak=0,log=[],cool=0,nextX=0,bag=[],muted=false,best=0,note=0,last=0,paused=false;
 try{best=+localStorage.getItem('chimney-best-2')||0}catch{}
 const INK='#2a201c',RED='#c22a22',PAPER='#f0e7d6',GOLD='#dba63f',U=6; /* U: world units per stitch */
 const rnd=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v)};
@@ -72,9 +72,11 @@ const tone=(f,d,type='sine',v=.16)=>{if(!ac||muted)return;const o=ac.createOscil
 const bell=()=>{const f=523.25*2**(TUNE[note++%TUNE.length]/12);tone(f,.7);tone(f*2.76,.3,'sine',.05);tone(f*2,.45,'triangle',.05)};
 
 const ground=()=>H-102,speed=()=>mode==='play'?Math.min(380,175+t/CYCLE*50):180,sx=()=>Math.max(64,W*.17),sy=()=>H-540+126+Math.sin(t*1.15)*26;
-const addHouse=()=>{const w=130+R()*50,wall=62+R()*50,roof=54+R()*26,smoke=houses.length>1&&R()<.33;if(!bag.length)bag=[...WISH].sort(()=>R()-.5).flatMap(x=>x.split('|').reverse());const wish=smoke?'':bag.pop();
+/* now and then a house asks for a jumper; deliver it and the same house turns up again wearing it */
+const addHouse=()=>{built++;if(wearer&&--wearIn<=0){const o=wearer;wearer=null;houses.push({...o,x:nextX,cx:nextX+o.cx-o.x,smoke:false,wish:'bobble hat',wears:1,got:0,seen:0,bot:0});nextX+=o.w+190;return}
+ const w=130+R()*50,wall=62+R()*50,roof=54+R()*26,smoke=houses.length>1&&R()<.33;if(!bag.length)bag=[...WISH].sort(()=>R()-.5).flatMap(x=>x.split('|').reverse());if(!smoke&&built>=jumperAt){jumperAt=built+16;bag.push('a jumper')}const wish=smoke?'':bag.pop();
 houses.push({x:nextX,w,wall,roof,cx:nextX+w*(R()<.5?.27:.73),cw:34,top:wall+roof+16,smoke,id:R()*999|0,wish,got:0,seen:0});nextX+=Math.max(w+115+R()*110,wide(wish)*U+84)};
-const reset=m=>{mode=m;t=0;cam=0;houses=[];gifts=[];bits=[];pops=[];score=streak=note=0;log=[];made=0;lives=3;lost=dying=0;night=1;cool=0;nextX=m==='play'?W*.95:80;last=0;hud()};
+const reset=m=>{mode=m;t=0;cam=0;houses=[];gifts=[];bits=[];pops=[];score=streak=note=0;log=[];made=built=wearIn=0;jumperAt=6;wearer=null;tipped=-9;lives=3;lost=dying=0;night=1;cool=0;nextX=m==='play'?W*.95:80;last=0;hud()};
 const hud=()=>{$('mute').hidden=mode!=='play'};
 const miss=(x,y)=>{streak=0;if(mode!=='play'||dying)return;if(t<FREE)return pop(x,y-14,'practice');lives--;lost=1;if(!lives)dying=1.3};
 const mult=()=>Math.min(5,1+(streak/3|0));
@@ -92,7 +94,7 @@ function step(d){
    if(y0<=top&&p.y>top&&dx<h.cw/2+7){p.dead=1;
     if(h.smoke){miss(h.cx,top-30);pop(h.cx,top-14,'burnt',GOLD);burst(h.cx,top,[RED,INK]);if(mode==='play')tone(110,.35,'sawtooth',.07)}
     else if(h.got)pop(h.cx,top-14,'again?');
-    else{h.got=1;streak++;made++;if(streak%5===0&&lives<3&&!dying){lives++;lost=0}const pts=(dx<7?150:100)*mult();score+=pts;pop(h.cx,top-14,'+'+pts);burst(h.cx,top,[RED,PAPER,GOLD]);if(mode==='play')bell()}
+    else{h.got=1;if(dx<7)tipped=t;if(h.wish==='a jumper'){wearer=h;wearIn=2}streak++;made++;if(streak%5===0&&lives<3&&!dying){lives++;lost=0}const pts=(dx<7?150:100)*mult();score+=pts;pop(h.cx,top-14,'+'+pts);burst(h.cx,top,[RED,PAPER,GOLD]);if(mode==='play')bell()}
     break}
    const e=1-Math.abs(p.x-h.x-h.w/2)/(h.w/2+12);if(!p.dead&&e>0&&p.y>ground()-h.wall-h.roof*e)splat(p)}
   if(!p.dead&&p.y>ground()+8)splat(p)}
@@ -133,7 +135,7 @@ const HOUSE=[['#8f2722',PAPER,'#2f6348','#2f6348'],['#c98a35',PAPER,'#a3231d','#
 const LIGHTS=['#ff5a48','#ffd95e','#6fd0b0','#7fb8e8'];
 /* what stands in the garden, and who sits on the roof */
 const YARD=[['...kkk..','..kkkkk.','...www..','...wkwo.','..rrrrr.','k.wwwrk.','.kwkwwr.','..wwwww.','.wwkwww.','.wwwwww.'],['....y....','...ttt...','...rtt...','..ttttt..','..ttytt..','.trttttt.','.ttttrtt.','ttyttttyt','....k....'],['.rrrr','rrrrr','rwwwr','rrrrr','..b..','..b..','..b..'],['......b','.....b.','.bbbbb.','b..b..b','.bbbbbb'],['w..w..w','ww.ww.w','wwwwwww','w..w..w','wwwwwww','w..w..w']];
-const ROOF=[['k...k.','kk..k.','kkkk.k','kykk.k','.kkkk.','.kkkk.'],['.rr.','krro','.bb.','.k..'],['.ooo.','ofkfo','.rrr.','.rrr.']];
+const ROOF=[['k...k.','kk..k.','kkkk.k','kkkk.k','.kkkk.','.kkkk.'],['.rr.','krro','.bb.','.k..'],['.ooo.','ofkfo','.rrr.','.rrr.']];
 const ATTIC=[['.xxx.','xxxxx','xxxxx','xxxxx','.xxx.'],['xx.xx','xxxxx','xxxxx','.xxx.','..x..'],['..x..','.xxx.','xxxxx','.xxx.','..x..'],['..x..','.xxx.','xxxxx','xxxxx','xxxxx']];
 function hills(c,par,base,amp,gap,tree){const o=Math.floor(cam*par/U),G=ground()/U,Y=x=>Math.round(G-base-Math.sin(x*.05)*amp-Math.sin(x*.113+2)*amp*.5);
  for(let x=0;x<cols;x++)px(c,x,Y(x+o),1,rows);
@@ -145,6 +147,9 @@ function house(h,o){const G=Math.round(ground()/U),x=Math.round(h.x/U)-o,w=Math.
  const kind=n(2)*4|0;if(kind===0)for(let y=G-2;y>G-a;y-=3)px(alt,x,y,w);if(kind===1)for(let y=G-2;y>G-a;y-=3)for(let i=(y%2+2)%2;i<w;i+=4)px(alt,x+i,y);if(kind===2)for(let i=0;i<w;i++)px(alt,x+i,G-a+1+(i%4===0?1:i%4===2?-1:0));
  for(let y=0;y<=R0;y++){const e=Math.round((w/2+2)*y/R0),m=x+w/2;px(PAPER,Math.round(m-e)-1,peak+y-1,3,2);px(PAPER,Math.round(m+e)-2,peak+y-1,3,2)}
  const mid=x+Math.round(w/2),side=cx<mid?1:-1,glow=h.got||h.smoke,lit=h.got?'#ffd95e':h.smoke?'#f2a14a':'#3b3a44',P={...PAL,t:'#3f7f50',y:'#ffd95e',o:'#e8843a'};
+ if(h.wears){const J='#b3261f',T=G-a+2;px(J,x-1,T,w+2,G-T);px(PAPER,x+2,T,w-4);for(let i=0;i<w+2;i++){px(i%2?PAPER:J,x-1+i,G-2,1,2);if(i%4!==2)px(PAPER,x-1+i,T+2+(i%2?1:i%4?2:0));if(i%4===2)px(GOLD,x-1+i,T+3)}
+  for(const [e,m2] of [[x-4,x-5],[x+w+1,x+w+1]]){px(J,e,T+1,3,6);px(PAPER,e,T+6,3);px('#2f6348',m2,T+7,4,3)}
+  if(h.got){px(J,cx-3,top-4,7,4);px(PAPER,cx-3,top-2,7);px(PAPER,cx-1,top-7,3,3)}}
  /* attic window */
  const at=peak+Math.max(4,Math.round(R0*.42));if(R0>8)ATTIC[n(3)*4|0].forEach((l,j)=>[...l].forEach((v,i)=>v==='x'&&px(j&&j<4&&i&&i<4&&l[i-1]==='x'&&l[i+1]==='x'?lit:PAPER,mid-3+i,at+j)));
  /* eaves: fairy lights or icicles */
@@ -159,8 +164,10 @@ function house(h,o){const G=Math.round(ground()/U),x=Math.round(h.x/U)-o,w=Math.
  /* door with a wreath, lamp and step */
  const dx=mid-2;px(PAPER,dx-1,G-7,6,7);px(PAPER,dx,G-8,4);px(door,dx,G-6,4,6);px(door,dx+1,G-7,2);px('#3f7f50',dx+1,G-5,2,2);px(RED,dx+1,G-4);px(GOLD,dx+3,G-3);px('#cdbfa6',dx-1,G-1,6);
  /* garden and roof */
- const yd=YARD[n(10)*7|0];if(yd)spr(yd,x+w+4,G-yd.length+1,P);
- const rf=ROOF[n(11)*7|0];if(rf&&!h.smoke){const e=.45,X=Math.round(mid+side*(w/2+1)*e),Y=peak+Math.round(R0*e)-1;spr(rf,X-(rf[0].length>>1),Y-rf.length+1,P)}
+ const yd=YARD[n(10)*7|0];if(yd){const X=x+w+(h.wears?8:4),Y=G-yd.length+1;if(yd===YARD[0]&&t-tipped<1.2){spr(yd.slice(2),X,Y+2,P);spr(yd.slice(0,2),X+1,Y-3,P);px(PAL.b,X+6,Y+1,1,4)}else spr(yd,X,Y,P)}
+ const rf=ROOF[n(11)*7|0];if(rf&&!h.smoke){const e=.45,X=Math.round(mid+side*(w/2+1)*e),Y=peak+Math.round(R0*e)-1;const l=X-(rf[0].length>>1),u=Y-rf.length+1;spr(rf,l,u,P);
+  /* the cat's eyes follow the sleigh, and she blinks */
+  if(rf===ROOF[0]&&(t+h.id)%4>.18){const d=sx()/U-l,f=d<-9?0:d>9?1:.5;if(f===.5){px('#ffd95e',l+1,u+2,2)}else{px('#ffd95e',l+f,u+2);px('#ffd95e',l+f+2,u+2)}}}
  if(h.wish){h.got?spr(HEART,mid-2,G+3):text(h.wish,mid-(wide(h.wish)>>1),G+3,'#8f211c')}}
 const MITT=['.rrrr..','.wwww..','rrrrr..','rrrrr.r','rrrrrrr','rrrrrr.','rrrrr..','.rrr...'];
 const clamp=v=>Math.max(0,Math.min(1,v)),G2=G/2;
