@@ -104,10 +104,9 @@ function step(d){
  if(mode==='play'){lost=Math.max(0,lost-d);const n=1+Math.floor(t/CYCLE);if(n>night){night=n;pop(cam+W/2,H*.3,'Night '+n,GOLD)}if(dying&&(dying-=d)<=0)finish()}
 }
 function splat(p){p.dead=1;miss(p.x,p.y);burst(p.x,p.y,[PAPER,INK],10);if(mode==='play')tone(150,.14,'triangle',.1)}
-function finish(){for(const h of houses)if(!h.seen&&h.wish&&(h.got||h.cx<cam+sx()-20))log.push(h);
- postcard(log.filter(h=>h.got).length);const n=log.filter(h=>h.got).length,fresh=score>best;if(fresh){best=score;try{localStorage.setItem('chimney-best-2',best)}catch{}}
+function finish(){for(const h of houses)if(!h.seen&&h.wish&&(h.got||h.cx<cam+sx()-20))log.push(h);const n=log.filter(h=>h.got).length,fresh=score>best;if(fresh){best=score;try{localStorage.setItem('chimney-best-2',best)}catch{}}
  $('rank').textContent=`Night ${night}`;
- brag=`Night ${night}, ${n} delivered, ${score} points on Chimney run. Beat that.`;$('share').textContent='Share score';$('share').hidden=!n;
+ brag=`Night ${night}, ${n} delivered, ${score} points on Chimney run. Beat that.`;link=`${HOME}s/${Math.min(n,100)}/`;$('share').textContent='Share score';$('share').hidden=!n;
  $('sum').textContent=`${n} delivered, ${score} points, ${fresh?'a new best':'best '+best}.`;
  $('list').replaceChildren(...log.map(h=>{const l=document.createElement('li');l.textContent=h.wish;if(h.got)l.className='y';l.setAttribute('aria-label',h.wish+(h.got?', delivered':', missed'));return l}));
  $('list').hidden=!log.length;$('end').hidden=false;const s=score;reset('over');score=s;$('list').scrollTop=0}
@@ -188,7 +187,7 @@ function chart(){const c=mode==='over'?.53:t/CYCLE%1,G=Math.round(ground()/U),o=
  if(mode!=='over'){const x=Math.round(sx()/U)-7,y=Math.round(sy()/U)-8,f=Math.floor(t*6);for(let i=15;i<34;i++)px(GOLD,x+i,y+8);[17,32].forEach((d,i)=>{const z=y+((f+i)%2);spr([...DEER,...LEGS[(f+i)%2]],x+d,z);if(i)px('#ff4a35',x+d+13,z+4)});spr(SANTA,x,y)}
  for(const b of bits)px(b.c,Math.round(b.x/U)-o,Math.round(b.y/U));
  for(const p of pops)text(p.s,Math.max(1,Math.round(p.x/U)-o-(wide(p.s)>>1)),Math.round(p.y/U)-4,p.c,1,'#1d2a26');
- if(mode==='play'&&!poster){const big=cols>110;text(score,3,3,PAPER,1,'#1d2a26');if(streak>2)text(mult()+'x',big?56:31,big?3:12,GOLD,1,'#1d2a26');const m=Math.ceil(84/(cv.clientWidth/cols)),l='Night '+night;text(l,cols-m-wide(l),3,PAPER,1,'#1d2a26');
+ if(mode==='play'){const big=cols>110;text(score,3,3,PAPER,1,'#1d2a26');if(streak>2)text(mult()+'x',big?56:31,big?3:12,GOLD,1,'#1d2a26');const m=Math.ceil(84/(cv.clientWidth/cols)),l='Night '+night;text(l,cols-m-wide(l),3,PAPER,1,'#1d2a26');
   const X=big?28:3,Y=big?2:11;for(let i=0;i<3;i++){const x=X+i*9,gone=i>=lives,keep=!gone?8:i===lives?Math.ceil(lost*8):0;MITT.forEach((l,y)=>[...l].forEach((c,j)=>{if(c!=='.')px(y>=8-keep?PAL[c]:'#3d524b',x+j,Y+y)}));
    /* the yarn of a lost mitten runs out below it */
    if(keep&&gone)for(let y=0;y<14*(1-lost);y++)px(RED,x+3+Math.round(Math.sin(y*.9)*2),Y+9+y)}}
@@ -216,25 +215,17 @@ void main(){float c=r.x/n.x;vec2 f=vec2(gl_FragCoord.x,r.y-gl_FragCoord.y)/c;
  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.NEAREST);for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
  uni={n:gl.getUniformLocation(p,'n'),r:gl.getUniformLocation(p,'r')};ready=true};
 if(gl){setup();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false});cv.addEventListener('webglcontextrestored',setup)}
-function draw(){if(!cols)return;chart();poster?.call?.();
+function draw(){if(!cols)return;chart();
  if(flat){flat.imageSmoothingEnabled=false;const c=cv.width/cols;flat.drawImage(map,0,0,cols*c,rows*c);return}
  if(!ready)return;gl.viewport(0,0,cv.width,cv.height);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,map);gl.uniform2f(uni.n,cols,rows);gl.uniform2f(uni.r,cv.width,cv.height);gl.drawArrays(gl.TRIANGLES,0,3)}
-/* a knitted picture of the last moment with the score in it, made ready before anyone taps Share */
-let poster=null,card=null;
-function postcard(n){card=null;if(!n)return;try{
- poster=1;pops=[];gifts=[];cv.width=1080;cv.height=1320;cols=108;rows=132;map.width=cols;map.height=rows;W=cols*U;H=rows*U;while(nextX<cam+W+200)addHouse();
- poster=()=>[['Night '+night,3,6,GOLD],[n+' delivered',2,26,PAPER],[score+' points',2,39,PAPER]].forEach(([l,z,y,c])=>text(l,Math.round((cols-wide(l)*z)/2),y,c,z,'#1d2a26'));
- draw();const o=document.createElement('canvas');o.width=1080;o.height=1320;o.getContext('2d').drawImage(cv,0,0);
- o.toBlob(b=>{if(!b)return;card=new File([b],'chimney-run.jpg',{type:'image/jpeg'});if(matchMedia('(pointer: coarse)').matches&&navigator.canShare?.({files:[card]}))$('share').textContent='Share postcard'},'image/jpeg',.85)}catch(e){console.warn(e)}
- poster=null;size()}
 const ro=new ResizeObserver(size);
 const loop=n=>{const d=last?Math.min(.034,(n-last)/1000):0;last=n;if(!paused&&mode!=='over')step(d);draw();requestAnimationFrame(loop)};
 const begin=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}$('start').hidden=$('end').hidden=true;paused=false;document.activeElement?.blur();reset('play')};
 /* phones get the share sheet; anything else copies the text.
-   iMessage shows a link's card and can drop the words beside it, so the score also travels as a picture */
-let brag='';const URL_='https://heidenreich.github.io/chimney-run/';
-$('share').onclick=async()=>{const b=$('share'),all=brag+' '+URL_;
- if(navigator.share&&matchMedia('(pointer: coarse)').matches)try{const f=card&&navigator.canShare?.({files:[card]});await navigator.share(f?{files:[card],text:all}:{text:all});return}catch(e){if(e.name==='AbortError')return}
+   Only a link is shared, so it arrives as one message. s/41/ is a page whose preview card says "41 delivered" (see make-cards.js) */
+let brag='',link='';const HOME='https://heidenreich.github.io/chimney-run/';
+$('share').onclick=async()=>{const b=$('share'),all=brag+' '+link;
+ if(navigator.share&&matchMedia('(pointer: coarse)').matches)try{await navigator.share({url:link});return}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(all);b.textContent='Copied, now paste it'}catch{b.textContent='Copy this text';$('sum').textContent=all}};
 const act=()=>{if(paused)paused=false;else if(mode==='play')drop()};
 $('play').onclick=$('again').onclick=begin;
