@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Chimney run</title>
-<meta name="claude:search" content="A one-button Christmas arcade game that looks like a knitted Christmas jumper, with every frame drawn in wool stitches. The player taps or presses space to drop presents from Santa's sleigh down village chimneys before dawn, skipping the smoking ones. Each delivery knits another motif into the border. Timing game, sleigh game, present drop.">
+<meta name="claude:search" content="A one-button Christmas arcade game that looks like a knitted Christmas jumper, with every frame drawn in wool stitches. The player taps or presses space to drop presents from Santa's sleigh down village chimneys, skipping the smoking ones, and loses a knitted mitten for each of three misses. Nights turn to day and get faster. Each delivery knits another motif into the border. Timing game, sleigh game, present drop.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;700&display=swap">
 <style>
@@ -33,7 +33,7 @@ li.y{text-decoration:line-through;text-decoration-color:var(--red);text-decorati
 <button id="mute" aria-pressed="false" hidden>Mute</button>
 <section id="start"><div class="tape">
 <h1>Chimney run</h1>
-<p>Tap or press space to drop a present. Drop early, it carries forward. Leave smoking chimneys alone. Ends at dawn.</p>
+<p>Tap or press space to drop a present. Drop early, it carries forward. Leave smoking chimneys alone. Three misses and you're out, after ten seconds' practice.</p>
 <button id="play">Start</button>
 </div></section>
 <section id="end" class="tape" hidden>
@@ -42,10 +42,11 @@ li.y{text-decoration:line-through;text-decoration-color:var(--red);text-decorati
 </section>
 <script>{
 const $=i=>document.getElementById(i),cv=$('c'),R=Math.random,TAU=Math.PI*2;
-const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,LEN=75,G=900,DRIFT=.12;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,CYCLE=70,FREE=10, /* seconds in a night and day; seconds of practice */
+ G=900,DRIFT=.12;
 const WISH=['bread','kite','Kill Bill','skates','socks','kitten','drums','telescope','pencils','sledge','chess','ukulele','kettle','gloves','trampoline','toffee','yo-yo','cape','jigsaw','radio','duck','tent','crayons','bat mask','bicycle','football','torch','paints','scarf','harmonica','train set','marbles','magnets','puppy','rod','globe','rope','oranges'];
-let made=0,W=800,H=540,mode='demo',t=0,cam=0,houses=[],gifts=[],bits=[],pops=[],score=0,streak=0,log=[],cool=0,nextX=0,bag=[],muted=false,best=0,note=0,last=0,paused=false;
-try{best=+localStorage.getItem('chimney-best')||0}catch{}
+let made=0,lives=3,lost=0,dying=0,night=1,W=800,H=540,mode='demo',t=0,cam=0,houses=[],gifts=[],bits=[],pops=[],score=0,streak=0,log=[],cool=0,nextX=0,bag=[],muted=false,best=0,note=0,last=0,paused=false;
+try{best=+localStorage.getItem('chimney-best-2')||0}catch{}
 const INK='#2a201c',RED='#c22a22',PAPER='#f0e7d6',GOLD='#dba63f',U=6; /* U: world units per stitch */
 const rnd=n=>{const v=Math.sin(n*127.1+31.7)*43758.5453;return v-Math.floor(v)};
 const flakes=Array.from({length:calm?0:46},()=>[R(),R(),R()*.8+.8]);
@@ -57,15 +58,16 @@ let ac;const TUNE=[4,4,4,4,4,4,4,7,0,2,4,5,5,5,5,5,4,4,4,4,2,2,4,2,7,4,4,4,4,4,4
 const tone=(f,d,type='sine',v=.16)=>{if(!ac||muted)return;const o=ac.createOscillator(),a=ac.createGain(),n=ac.currentTime;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(v,n);a.gain.exponentialRampToValueAtTime(.001,n+d);o.connect(a).connect(ac.destination);o.start();o.stop(n+d)};
 const bell=()=>{const f=523.25*2**(TUNE[note++%TUNE.length]/12);tone(f,.7);tone(f*2.76,.3,'sine',.05);tone(f*2,.45,'triangle',.05)};
 
-const ground=()=>H-102,speed=()=>mode==='play'?175+t/LEN*135:180,sx=()=>Math.max(64,W*.17),sy=()=>H-540+126+Math.sin(t*1.15)*26;
+const ground=()=>H-102,speed=()=>mode==='play'?Math.min(380,175+t/CYCLE*50):180,sx=()=>Math.max(64,W*.17),sy=()=>H-540+126+Math.sin(t*1.15)*26;
 const addHouse=()=>{const w=130+R()*50,wall=62+R()*50,roof=54+R()*26,smoke=houses.length>1&&R()<.33;if(!bag.length)bag=[...WISH].sort(()=>R()-.5);
 houses.push({x:nextX,w,wall,roof,cx:nextX+w*(R()<.5?.27:.73),cw:34,top:wall+roof+16,smoke,id:R()*999|0,wish:smoke?'':bag.pop(),got:0,seen:0});nextX+=w+115+R()*110};
-const reset=m=>{mode=m;t=0;cam=0;houses=[];gifts=[];bits=[];pops=[];score=streak=note=0;log=[];made=0;cool=0;nextX=m==='play'?W*.95:80;last=0;hud()};
-let clock='';const hud=()=>{const m=Math.floor(Math.min(t/LEN,1)*42)*10,h=(23+(m/60|0))%24;clock=`${h%12||12}:${String(m%60).padStart(2,'0')}${h>11?'PM':'AM'}`;$('mute').hidden=mode!=='play'};
+const reset=m=>{mode=m;t=0;cam=0;houses=[];gifts=[];bits=[];pops=[];score=streak=note=0;log=[];made=0;lives=3;lost=dying=0;night=1;cool=0;nextX=m==='play'?W*.95:80;last=0;hud()};
+const hud=()=>{$('mute').hidden=mode!=='play'};
+const miss=(x,y)=>{streak=0;if(mode!=='play'||dying)return;if(t<FREE)return pop(x,y-14,'practice');lives--;lost=1;if(!lives)dying=1.3};
 const mult=()=>Math.min(5,1+(streak/3|0));
 const pop=(x,y,s,c=PAPER)=>pops.push({x,y,s,c,a:1.1});
 const burst=(x,y,cols,n=14)=>{for(let i=0;i<n;i++)bits.push({x,y,vx:(R()-.5)*230,vy:-R()*240,a:.8,c:cols[i%cols.length]})};
-const drop=()=>{if(cool>0)return;cool=.28;gifts.push({x:cam+sx()+6,y:sy()+16,vy:30,vx:speed()*(1-DRIFT),r:0,c:R()<.6?RED:GOLD});if(mode==='play')tone(330,.12,'triangle',.06)};
+const drop=()=>{if(cool>0||dying)return;cool=.28;gifts.push({x:cam+sx()+6,y:sy()+16,vy:30,vx:speed()*(1-DRIFT),r:0,c:R()<.6?RED:GOLD});if(mode==='play')tone(330,.12,'triangle',.06)};
 const fallTime=d=>(-30+Math.sqrt(900+2*G*d))/G;
 
 function step(d){
@@ -75,9 +77,9 @@ function step(d){
  for(const p of gifts){const y0=p.y;p.vy+=G*d;p.y+=p.vy*d;p.x+=p.vx*d;p.r+=d*3;
   for(const h of houses){const top=ground()-h.top,dx=Math.abs(p.x-h.cx);
    if(y0<=top&&p.y>top&&dx<h.cw/2+7){p.dead=1;
-    if(h.smoke){streak=0;pop(h.cx,top-14,'burnt',GOLD);burst(h.cx,top,[RED,INK]);if(mode==='play')tone(110,.35,'sawtooth',.07)}
+    if(h.smoke){miss(h.cx,top-30);pop(h.cx,top-14,'burnt',GOLD);burst(h.cx,top,[RED,INK]);if(mode==='play')tone(110,.35,'sawtooth',.07)}
     else if(h.got)pop(h.cx,top-14,'again?');
-    else{h.got=1;streak++;made++;const pts=(dx<7?150:100)*mult();score+=pts;pop(h.cx,top-14,'+'+pts);burst(h.cx,top,[RED,PAPER,GOLD]);if(mode==='play')bell()}
+    else{h.got=1;streak++;made++;if(streak%5===0&&lives<3&&!dying){lives++;lost=0}const pts=(dx<7?150:100)*mult();score+=pts;pop(h.cx,top-14,'+'+pts);burst(h.cx,top,[RED,PAPER,GOLD]);if(mode==='play')bell()}
     break}
    const e=1-Math.abs(p.x-h.x-h.w/2)/(h.w/2+12);if(!p.dead&&e>0&&p.y>ground()-h.wall-h.roof*e)splat(p)}
   if(!p.dead&&p.y>ground()+8)splat(p)}
@@ -86,14 +88,14 @@ function step(d){
  houses=houses.filter(h=>h.x+h.w>cam-120);
  for(const b of bits){b.vy+=500*d;b.x+=b.vx*d;b.y+=b.vy*d;b.a-=d}bits=bits.filter(b=>b.a>0);
  for(const p of pops){p.y-=32*d;p.a-=d}pops=pops.filter(p=>p.a>0);
- if(mode==='play'){hud();if(t>=LEN)finish()}
+ if(mode==='play'){lost=Math.max(0,lost-d);const n=1+Math.floor(t/CYCLE);if(n>night){night=n;pop(cam+W/2,H*.3,'Night '+n,GOLD)}if(dying&&(dying-=d)<=0)finish()}
 }
-function splat(p){p.dead=1;streak=0;burst(p.x,p.y,[PAPER,INK],10);if(mode==='play')tone(150,.14,'triangle',.1)}
-function finish(){for(const h of houses)if(!h.seen&&h.wish&&(h.got||h.cx<cam+sx()-20))log.push(h);const n=log.filter(h=>h.got).length,f=n/(log.length||1),fresh=score>best;if(fresh){best=score;try{localStorage.setItem('chimney-best',best)}catch{}}
- $('rank').textContent=`${n} of ${log.length}`;
- $('sum').textContent=`delivered. ${score} points, ${fresh?'a new best':'best '+best}.`;
+function splat(p){p.dead=1;miss(p.x,p.y);burst(p.x,p.y,[PAPER,INK],10);if(mode==='play')tone(150,.14,'triangle',.1)}
+function finish(){for(const h of houses)if(!h.seen&&h.wish&&(h.got||h.cx<cam+sx()-20))log.push(h);const n=log.filter(h=>h.got).length,fresh=score>best;if(fresh){best=score;try{localStorage.setItem('chimney-best-2',best)}catch{}}
+ $('rank').textContent=`Night ${night}`;
+ $('sum').textContent=`${n} delivered, ${score} points, ${fresh?'a new best':'best '+best}.`;
  $('list').replaceChildren(...log.map(h=>{const l=document.createElement('li');l.textContent=h.wish;if(h.got)l.className='y';l.setAttribute('aria-label',h.wish+(h.got?', delivered':', missed'));return l}));
- $('end').hidden=false;const s=score;reset('over');score=s;$('list').scrollTop=0}
+ $('list').hidden=!log.length;$('end').hidden=false;const s=score;reset('over');score=s;$('list').scrollTop=0}
 
 /* The scene is charted one pixel per stitch on a small canvas, then a shader knits it */
 const px=(c,x,y,w=1,h=1)=>{q.fillStyle=c;q.fillRect(x,y,w,h)};
@@ -107,7 +109,7 @@ const spr=(S,x,y,P=PAL)=>S.forEach((l,j)=>[...l].forEach((c,i)=>P[c]&&px(P[c],x+
 const GL={A:25755,B:65656,C:34443,D:65556,E:74647,F:74644,G:34553,H:55755,I:72227,J:11152,K:55655,L:44447,M:57755,N:65555,O:25552,P:65644,Q:25563,R:65655,S:34216,T:72222,U:55557,V:55552,W:55775,X:55255,Y:55222,Z:71247,0:75557,1:26227,2:61247,3:61216,4:55711,5:74616,6:34757,7:71122,8:75757,9:75711,'+':'02720','-':'00700',':':'02020','?':71202};
 const text=(s,x,y,c,z=1,o)=>{s=String(s).toUpperCase();if(o)for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])text(s,x+a,y+b,o,z);[...s].forEach((l,i)=>[...String(GL[l]??'')].forEach((d,j)=>{for(let b=0;b<3;b++)if(d>>(2-b)&1)px(c,x+(i*4+b)*z,y+j*z,z,z)}))},wide=s=>String(s).length*4-1;
 const disc=(c,x,y,r)=>{for(let j=-r;j<=r;j++){const e=Math.round(Math.sqrt(r*r+r*.6-j*j));px(c,x-e,y+j,e*2+1)}};
-const DAWN=['#e9b25a','#e08a4f','#cc6049','#a84a52','#7a4259','#4f3f5a','#33424f'],HOUSE=['#8f2722','#c98a35','#4f7385','#3f7a70','#6d7f4a','#8a4a5c'];
+const DAY=['#8fb9b4','#7aa9b0','#6799a8','#588a9e'],DAWN=['#e9b25a','#e08a4f','#cc6049','#a84a52','#7a4259','#4f3f5a','#33424f'],HOUSE=['#8f2722','#c98a35','#4f7385','#3f7a70','#6d7f4a','#8a4a5c'];
 function hills(c,par,base,amp,gap,tree){const o=Math.floor(cam*par/U),G=ground()/U,Y=x=>Math.round(G-base-Math.sin(x*.05)*amp-Math.sin(x*.113+2)*amp*.5);
  for(let x=0;x<cols;x++)px(c,x,Y(x+o),1,rows);
  for(let i=Math.floor(o/gap)-1;i*gap<o+cols+9;i++)if(rnd(i+base)>.25){const u=Math.round((i+rnd(i*5)*.6)*gap);spr(TREE,u-o-4,Y(u)-8,{t:tree,k:INK})}}
@@ -120,13 +122,19 @@ function house(h,o){const G=Math.round(ground()/U),x=Math.round(h.x/U)-o,w=Math.
  const lit=h.got?'#ffd95e':'#3b3a44',dx=x+Math.round(w/2)-2,win=u=>{px(PAPER,u-1,G-8,6,6);px(lit,u,G-7,4,4);if(!h.got)px('#57555f',u,G-7,1,4)};win(x+3);win(x+w-7);
  px(INK,dx,G-6,4,6);px(PAPER,dx+3,G-3);px('#4d8a55',dx+1,G-5,2,2);
  if(h.wish){const mid=x+Math.round(w/2);h.got?spr(HEART,mid-2,G+3):text(h.wish,mid-(wide(h.wish)>>1),G+3,'#8f211c')}}
-function chart(){const k=mode==='play'?Math.min(1,t/LEN)**1.4:mode==='over'?1:0,G=Math.round(ground()/U),o=Math.floor(cam/U);
+const MITT=['.rrrr..','.wwww..','rrrrr..','rrrrr.r','rrrrrrr','rrrrrr.','rrrrr..','.rrr...'];
+const clamp=v=>Math.max(0,Math.min(1,v)),G2=G/2;
+/* colours climb from the horizon in stripes, joined by a row of alternate stitches */
+const stripes=(L,h,top)=>{const b=top/L.length*h;for(let i=L.length-1;i>=0;i--){const y=Math.round(top-b*(i+1));px(L[i],0,y,cols,top-y);for(let x=y&1;x<cols;x+=2)px(L[i],x,y-1);for(let x=0;x<cols;x+=4)px(L[i],x+(y&1)*2,y-3)}};
+function chart(){const c=mode==='over'?.53:t/CYCLE%1,G=Math.round(ground()/U),o=Math.floor(cam/U);
+ const dawn=clamp((c-.28)/.27),day=clamp((c-.54)/.13),dusk=clamp((c-.8)/.18),k=c<.8?dawn:1-dusk;
  px('#1d3a33',0,0,cols,rows);
- /* dawn is knitted up from the horizon in stripes, joined by a row of alternate stitches */
- if(k>.04){const band=G/DAWN.length*k*.95;DAWN.slice().reverse().forEach((c,i)=>{const y=Math.round(G-band*(DAWN.length-i));px(c,0,y,cols,G-y);for(let x=y%2;x<cols;x+=2)px(c,x,y-1);for(let x=0;x<cols;x+=4)px(c,x+(y%2)*2,y-3)})}
- for(let i=0;i<34;i++){const y=rnd(i+99)*(G-14)|0;if(y<G*(1-k)-3){const x=rnd(i)*cols|0;px('#a9b89f',x,y);if(i%5===0){px('#a9b89f',x-1,y+1,3);px('#a9b89f',x,y+2)}}}
+ if(dawn>.02)stripes(DAWN,dawn*.95,G);if(day>0)stripes(DAY,day*1.1,G);
+ if(dusk>0){const y=Math.round(G*dusk);px('#1d3a33',0,0,cols,y);for(let x=y&1;x<cols;x+=2)px('#1d3a33',x,y);for(let x=0;x<cols;x+=4)px('#1d3a33',x+(y&1)*2,y+2)}
+ const dark=dusk>0?G*dusk:G*(1-dawn);
+ for(let i=0;i<34;i++){const y=rnd(i+99)*(G-14)|0;if(y<dark-3){const x=rnd(i)*cols|0;px('#a9b89f',x,y);if(i%5===0){px('#a9b89f',x-1,y+1,3);px('#a9b89f',x,y+2)}}}
  const mr=Math.min(10,cols*.115|0);disc('#eadfc6',cols*.76|0,Math.round(G*.36+k*G*.55),mr);const my=Math.round(G*.36+k*G*.55),mx=cols*.76|0;px('#cfc1a2',mx-4,my-3,3,2);px('#cfc1a2',mx+2,my+2,4,3);px('#cfc1a2',mx-3,my+4,2);px('#cfc1a2',mx+3,my-5,2);
- if(k>.35)disc('#d63a28',cols*.36|0,Math.round(G+10-(k-.35)*30),11);
+ if(c>.4&&c<.97)disc(day>.5&&dusk<.3?'#efc04f':'#d63a28',cols*(.25+(c-.4)*.5)|0,Math.round(G+12-Math.sin((c-.4)/.57*Math.PI)*G*.62),Math.min(10,cols*.115|0));
  hills(k>.5?'#3c4a4a':'#28504a',.12,8,4,15,k>.5?'#2f3d3d':'#1f443d');hills(k>.5?'#2b4038':'#1a4238',.36,3,2,21,'#4f7f56');
  px(PAPER,0,G,cols,rows);for(let x=0;x<cols;x++)if((x+o)%7<4)px(PAPER,x,G-1);
  houses.forEach(h=>house(h,o));
@@ -139,10 +147,12 @@ function chart(){const k=mode==='play'?Math.min(1,t/LEN)**1.4:mode==='over'?1:0,
  if(mode!=='over'){const x=Math.round(sx()/U)-7,y=Math.round(sy()/U)-8,f=Math.floor(t*6);for(let i=15;i<34;i++)px(GOLD,x+i,y+8);[17,32].forEach((d,i)=>{const z=y+((f+i)%2);spr([...DEER,...LEGS[(f+i)%2]],x+d,z);if(i)px('#ff4a35',x+d+13,z+4)});spr(SANTA,x,y)}
  for(const b of bits)px(b.c,Math.round(b.x/U)-o,Math.round(b.y/U));
  for(const p of pops)text(p.s,Math.max(1,Math.round(p.x/U)-o-(wide(p.s)>>1)),Math.round(p.y/U)-4,p.c,1,'#1d2a26');
- if(mode==='play'){text(score,3,3,PAPER,1,'#1d2a26');if(streak>2)text(mult()+'x',3,10,GOLD,1,'#1d2a26');const m=Math.ceil(84/(cv.clientWidth/cols));text(clock,cols-m-wide(clock),3,PAPER,1,'#1d2a26')}
+ if(mode==='play'){const big=cols>110;text(score,3,3,PAPER,1,'#1d2a26');if(streak>2)text(mult()+'x',big?56:31,big?3:12,GOLD,1,'#1d2a26');const m=Math.ceil(84/(cv.clientWidth/cols)),l='Night '+night;text(l,cols-m-wide(l),3,PAPER,1,'#1d2a26');
+  const X=big?28:3,Y=big?2:11;for(let i=0;i<3;i++){const x=X+i*9,gone=i>=lives,keep=!gone?8:i===lives?Math.ceil(lost*8):0;MITT.forEach((l,y)=>[...l].forEach((c,j)=>{if(c!=='.')px(y>=8-keep?PAL[c]:'#3d524b',x+j,Y+y)}));
+   /* the yarn of a lost mitten runs out below it */
+   if(keep&&gone)for(let y=0;y<14*(1-lost);y++)px(RED,x+3+Math.round(Math.sin(y*.9)*2),Y+9+y)}}
  if(paused){const y=rows*.4|0;px('#a3231d',0,y-4,cols,18);px(PAPER,0,y-3,cols);px(PAPER,0,y+12,cols);text('Paused',(cols>>1)-23,y,PAPER,2)}
 }
-const G2=G/2;
 /* knitting: each stitch is a V, so the row a pixel belongs to depends on how far it sits from the middle of the stitch */
 const gl=cv.getContext('webgl',{alpha:false,antialias:false}),flat=gl?null:cv.getContext('2d');let uni,ready=false;
 const setup=()=>{const sh=(k,src)=>{const o=gl.createShader(k);gl.shaderSource(o,src);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o},p=gl.createProgram();
