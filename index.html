@@ -56,7 +56,8 @@ li.y{text-decoration:line-through;text-decoration-color:var(--red);text-decorati
 const $=i=>document.getElementById(i),cv=$('c'),R=Math.random,TAU=Math.PI*2;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches,CYCLE=70,FREE=10, /* seconds in a night and day; seconds of practice */
  G=900,DRIFT=.12;
-const WISH=['bread','kite','Kill Bill','skates','socks','kitten','drums','telescope','pencils','sledge','chess','ukulele','kettle','gloves','trampoline','toffee','yo-yo','cape','jigsaw','radio','duck','tent','crayons','bat mask','bicycle','football','torch','paints','scarf','harmonica','train set','marbles','magnets','puppy','rod','globe','rope','oranges'];
+/* a|b means the next house along answers the first */
+const WISH=['drum kit|ear plugs','cape|bigger cape','a goose|no geese','a sock|other sock','snacks|more snacks','llama|llama food','a moat|a boat','puppy|new shoes','trampoline|tall fence','slime|new carpet','mince pies|big pants','bread','Kill Bill','small pony','world peace','a nap','new knees','dads hair','real dino','trap door','robot maid','less sprouts','gravy','the moon','tiny hat','yeti','good cheese','wifi','big button','time machine','a swamp','socks again','one pencil','a refund','batman mask','no homework'];
 let made=0,lives=3,lost=0,dying=0,night=1,W=800,H=540,mode='demo',t=0,cam=0,houses=[],gifts=[],bits=[],pops=[],score=0,streak=0,log=[],cool=0,nextX=0,bag=[],muted=false,best=0,note=0,last=0,paused=false;
 try{best=+localStorage.getItem('chimney-best-2')||0}catch{}
 const INK='#2a201c',RED='#c22a22',PAPER='#f0e7d6',GOLD='#dba63f',U=6; /* U: world units per stitch */
@@ -71,8 +72,8 @@ const tone=(f,d,type='sine',v=.16)=>{if(!ac||muted)return;const o=ac.createOscil
 const bell=()=>{const f=523.25*2**(TUNE[note++%TUNE.length]/12);tone(f,.7);tone(f*2.76,.3,'sine',.05);tone(f*2,.45,'triangle',.05)};
 
 const ground=()=>H-102,speed=()=>mode==='play'?Math.min(380,175+t/CYCLE*50):180,sx=()=>Math.max(64,W*.17),sy=()=>H-540+126+Math.sin(t*1.15)*26;
-const addHouse=()=>{const w=130+R()*50,wall=62+R()*50,roof=54+R()*26,smoke=houses.length>1&&R()<.33;if(!bag.length)bag=[...WISH].sort(()=>R()-.5);
-houses.push({x:nextX,w,wall,roof,cx:nextX+w*(R()<.5?.27:.73),cw:34,top:wall+roof+16,smoke,id:R()*999|0,wish:smoke?'':bag.pop(),got:0,seen:0});nextX+=w+115+R()*110};
+const addHouse=()=>{const w=130+R()*50,wall=62+R()*50,roof=54+R()*26,smoke=houses.length>1&&R()<.33;if(!bag.length)bag=[...WISH].sort(()=>R()-.5).flatMap(x=>x.split('|').reverse());const wish=smoke?'':bag.pop();
+houses.push({x:nextX,w,wall,roof,cx:nextX+w*(R()<.5?.27:.73),cw:34,top:wall+roof+16,smoke,id:R()*999|0,wish,got:0,seen:0});nextX+=Math.max(w+115+R()*110,wide(wish)*U+84)};
 const reset=m=>{mode=m;t=0;cam=0;houses=[];gifts=[];bits=[];pops=[];score=streak=note=0;log=[];made=0;lives=3;lost=dying=0;night=1;cool=0;nextX=m==='play'?W*.95:80;last=0;hud()};
 const hud=()=>{$('mute').hidden=mode!=='play'};
 const miss=(x,y)=>{streak=0;if(mode!=='play'||dying)return;if(t<FREE)return pop(x,y-14,'practice');lives--;lost=1;if(!lives)dying=1.3};
